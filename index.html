@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Демо: онлайн-чат (в одном файле)</title>
+    <style>
+        :root {
+            --bg-dark: #2f3640;
+            --accent: #0984e3;
+            --mine: #4cd137;
+            --their: #dcdde1;
+            --panel: #f5f6fa;
+            --muted: #888;
+            --glass: rgba(255, 255, 255, 0.06);
+            --radius: 12px;
+            --max-width-msg: 66%;
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            font-family: Inter, Roboto, Arial, sans-serif;
+            height: 100vh;
+            background: linear-gradient(180deg, #f7f8fb, #eef2f7);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .app {
+            display: flex;
+            height: 100vh;
+            width: 100%;
+            gap: 18px;
+            padding: 18px;
+            align-items: stretch;
+        }
+
+        /* ------------ left panel (chats) ------------ */
+        .left {
+            width: 300px;
+            background: var(--bg-dark);
+            color: white;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 6px 20px rgba(15, 15, 15, 0.12);
+        }
+
+        .left .header {
+            padding: 16px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        .left .header .title {
+            font-size: 16px
+        }
+
+        .left .header button {
+            background: transparent;
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 6px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .left .search {
+            padding: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .left .search input {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            outline: none;
+            background: var(--glass);
+            color: white;
+            font-size: 14px;
+        }
+
+        .chats {
+            overflow: auto;
+            padding: 8px;
+            flex: 1;
+        }
+
+        .chat-item {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            padding: 10px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background .12s;
+        }
+
+        .chat-item:hover {
+            background: rgba(255, 255, 255, 0.03)
+        }
+
+        .chat-item.active {
+            background: rgba(255, 255, 255, 0.04)
+        }
+
+        .avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: white;
+            background: #444;
+            flex-shrink: 0;
+        }
+
+        .chat-info {
+            flex: 1;
+            min-width: 0
+        }
+
+        .chat-info .name {
+            font-weight: 700
+        }
+
+        .chat-info .last {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.65);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis
+        }
+
+        .chat-meta {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.5)
+        }
+
+        /* ------------ main chat window ------------ */
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 6px 20px rgba(15, 15, 15, 0.08);
+            background: white;
+            min-width: 320px;
+        }
+
+        .main .top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 16px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .main .top .title {
+            font-weight: 700
+        }
+
+        .main .top .meta {
+            color: var(--muted);
+            font-size: 13px
+        }
+
+        .messages {
+            flex: 1;
+            padding: 18px;
+            background: linear-gradient(#fff, #fafbff);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow: auto;
+        }
+
+        .msg {
+            max-width: var(--max-width-msg);
+            padding: 10px 12px;
+            border-radius: 12px;
+            word-break: break-word;
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03);
+            display: inline-block;
+        }
+
+        .msg .meta {
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 6px
+        }
+
+        .msg.mine {
+            background: var(--mine);
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 6px
+        }
+
+        .msg.their {
+            background: var(--their);
+            color: #111;
+            align-self: flex-start;
+            border-bottom-left-radius: 6px
+        }
+
+        /* input area */
+        .composer {
+            display: flex;
+            gap: 10px;
+            padding: 12px;
+            border-top: 1px solid #eee;
+            align-items: center;
+            background: linear-gradient(180deg, #fff, #fafafa);
+        }
+
+        .composer input[type="text"] {
+            flex: 1;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid #ddd;
+            outline: none;
+            font-size: 15px;
+        }
+
+        .composer button {
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: none;
+            background: var(--accent);
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(9, 132, 227, 0.18);
+        }
+
+        /* responsive */
+        @media (max-width:760px) {
+            .left {
+                display: none
+            }
+
+            .app {
+                padding: 8px
+            }
+        }
+
+        /* small helper */
+        .muted {
+            color: var(--muted);
+            font-size: 13px
+        }
+
+        .top .controls {
+            display: flex;
+            gap: 8px;
+            align-items: center
+        }
+
+        .small {
+            font-size: 13px
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app" id="app">
+        <!-- left panel: список чатов -->
+        <div class="left" aria-label="Список чатов">
+            <div class="header">
+                <div class="title">Чаты</div>
+                <div>
+                    <button id="newChatBtn" title="Создать чат">Новый</button>
+                </div>
+            </div>
+
+            <div class="search">
+                <input id="searchInput" placeholder="Поиск... (имя или текст)" />
+            </div>
+
+            <div class="chats" id="chatsList" role="list">
+                <!-- элементы чата добавляются сюда -->
+            </div>
+        </div>
+
+        <!-- main: окно переписки -->
+        <div class="main" role="main">
+            <div class="top">
+                <div>
+                    <div class="title" id="chatTitle">Выберите чат</div>
+                    <div class="meta" id="chatSubtitle">Здесь будет переписка</div>
+                </div>
+                <div class="controls">
+                    <div class="muted small" id="status">офлайн</div>
+                </div>
+            </div>
+
+            <div class="messages" id="messages" aria-live="polite" aria-atomic="false">
+                <!-- сообщения -->
+            </div>
+
+            <div class="composer">
+                <input id="messageInput" type="text" placeholder="Введите сообщение и нажмите Enter..." disabled />
+                <button id="sendBtn" disabled>Отправить</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========== Demo single-file chat application ==========
+        // Хранение структуры: localStorage под ключом "demo_chat_app_v1"
+        // Формат:
+        // state = { meName: "Я", chats: [{id, name, last, messages:[{id, sender, text, time}]}], selectedId }
+
+        const STORAGE_KEY = "demo_chat_app_v1";
+
+        // --- Helpers ---
+        function uid(prefix = 'id') { return prefix + '_' + Math.random().toString(36).slice(2, 9); }
+        function nowStr() { return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+
+        // --- Initial demo data ---
+        const demoState = {
+            meName: "Я",
+            selectedId: null,
+            chats: [
+                {
+                    id: "c1", name: "Андрей", last: "Привет!", messages: [
+                        { id: uid('m'), sender: "Андрей", text: "Привет!", time: nowStr() },
+                        { id: uid('m'), sender: "Я", text: "Привет, как дела?", time: nowStr() }
+                    ]
+                },
+                {
+                    id: "c2", name: "Марина", last: "Смотрю фильм", messages: [
+                        { id: uid('m'), sender: "Марина", text: "Привет, что делаешь?", time: nowStr() },
+                        { id: uid('m'), sender: "Я", text: "Смотрю фильм", time: nowStr() }
+                    ]
+                }
+            ]
+        };
+
+        // --- Load / Save ---
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) return JSON.parse(raw);
+            } catch (e) { console.warn(e) }
+            // if none -> set demo
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(demoState));
+            return JSON.parse(JSON.stringify(demoState));
+        }
+        function saveState() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+
+        let state = loadState();
+
+        // --- DOM nodes ---
+        const chatsList = document.getElementById('chatsList');
+        const searchInput = document.getElementById('searchInput');
+        const chatTitle = document.getElementById('chatTitle');
+        const chatSubtitle = document.getElementById('chatSubtitle');
+        const messagesEl = document.getElementById('messages');
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const newChatBtn = document.getElementById('newChatBtn');
+        const statusEl = document.getElementById('status');
+
+        // --- Rendering ---
+        function renderChats(filter = '') {
+            chatsList.innerHTML = '';
+            const list = state.chats
+                .filter(c => {
+                    if (!filter) return true;
+                    const f = filter.toLowerCase();
+                    if (c.name.toLowerCase().includes(f)) return true;
+                    if (c.last && c.last.toLowerCase().includes(f)) return true;
+                    return c.messages.some(m => m.text.toLowerCase().includes(f));
+                })
+                .sort((a, b) => {
+                    const ta = a.messages.length ? a.messages[a.messages.length - 1].time : '';
+                    const tb = b.messages.length ? b.messages[b.messages.length - 1].time : '';
+                    return 0; // keep insertion order
+                });
+
+            list.forEach(c => {
+                const item = document.createElement('div');
+                item.className = 'chat-item' + (state.selectedId === c.id ? ' active' : '');
+                item.dataset.id = c.id;
+                item.innerHTML = `
+          <div class="avatar">${c.name.split(' ').map(s => s[0]).slice(0, 2).join('').toUpperCase()}</div>
+          <div class="chat-info">
+            <div class="name">${c.name}</div>
+            <div class="last">${c.last ? c.last : ''}</div>
+          </div>
+          <div class="chat-meta small">${c.messages.length}</div>
+        `;
+                item.addEventListener('click', () => selectChat(c.id));
+                chatsList.appendChild(item);
+            });
+        }
+
+        function renderMessages() {
+            messagesEl.innerHTML = '';
+            const chat = state.chats.find(c => c.id === state.selectedId);
+            if (!chat) {
+                chatTitle.textContent = 'Выберите чат';
+                chatSubtitle.textContent = '';
+                messageInput.disabled = true;
+                sendBtn.disabled = true;
+                return;
+            }
+            messageInput.disabled = false;
+            sendBtn.disabled = false;
+            chatTitle.textContent = chat.name;
+            chatSubtitle.textContent = (chat.messages.length ? (chat.messages.length + ' сообщений') : 'Пустой чат');
+
+            // render each message
+            chat.messages.forEach(m => {
+                const el = document.createElement('div');
+                el.className = 'msg ' + (m.sender === state.meName ? 'mine' : 'their');
+                el.innerHTML = `<div class="meta">${m.sender} · <span style="opacity:.7">${m.time}</span></div>
+                        <div class="text">${escapeHtml(m.text)}</div>`;
+                messagesEl.appendChild(el);
+            });
+
+            // scroll to bottom
+            setTimeout(() => messagesEl.scrollTop = messagesEl.scrollHeight, 10);
+        }
+
+        // escape basic HTML
+        function escapeHtml(s) {
+            return String(s)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+
+        // --- Actions ---
+        function selectChat(id) {
+            state.selectedId = id;
+            saveState();
+            renderChats(searchInput.value);
+            renderMessages();
+            messageInput.focus();
+        }
+
+        function addChat(name) {
+            if (!name || !name.trim()) return;
+            const chat = { id: uid('c'), name: name.trim(), last: '', messages: [] };
+            state.chats.unshift(chat); // add on top
+            state.selectedId = chat.id;
+            saveState();
+            renderChats(searchInput.value);
+            renderMessages();
+        }
+
+        function sendMessage(text) {
+            const chat = state.chats.find(c => c.id === state.selectedId);
+            if (!chat) return;
+            const message = { id: uid('m'), sender: state.meName, text: text.trim(), time: nowStr() };
+            chat.messages.push(message);
+            chat.last = message.text;
+            saveState();
+            renderChats(searchInput.value);
+            renderMessages();
+
+            // simulate reply from other user (demo)
+            simulateReply(chat);
+        }
+
+        function simulateReply(chat) {
+            const other = chat.name;
+            // don't always reply; random chance
+            if (Math.random() < 0.6) {
+                const replies = [
+                    "Хорошо!", "Понял.", "Интересно 😄", "Сейчас посмотрю", "Может позже?", "👍"
+                ];
+                const delay = 1500 + Math.random() * 1200;
+                setTimeout(() => {
+                    const reply = { id: uid('m'), sender: other, text: replies[Math.floor(Math.random() * replies.length)], time: nowStr() };
+                    chat.messages.push(reply);
+                    chat.last = reply.text;
+                    saveState();
+                    renderChats(searchInput.value);
+                    // если открыт — показать, иначе оставить метку
+                    if (state.selectedId === chat.id) {
+                        renderMessages();
+                    }
+                    // briefly show status "online"
+                    showStatus(`${other} онлайн`);
+                }, delay);
+            }
+        }
+
+        // quick status blink
+        let statusTimeout;
+        function showStatus(text) {
+            statusEl.textContent = text;
+            clearTimeout(statusTimeout);
+            statusTimeout = setTimeout(() => statusEl.textContent = 'офлайн', 2000);
+        }
+
+        // --- events ---
+        sendBtn.addEventListener('click', () => {
+            const t = messageInput.value;
+            if (t.trim()) {
+                sendMessage(t);
+                messageInput.value = '';
+                messageInput.focus();
+            }
+        });
+
+        messageInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                sendBtn.click();
+            }
+        });
+
+        newChatBtn.addEventListener('click', () => {
+            const name = prompt('Имя собеседника (например: Оля):');
+            if (name) addChat(name);
+        });
+
+        searchInput.addEventListener('input', (e) => {
+            renderChats(e.target.value);
+        });
+
+        // double-click message to edit/delete (demo small feature)
+        messagesEl.addEventListener('dblclick', (e) => {
+            const target = e.target.closest('.msg');
+            if (!target) return;
+            const chat = state.chats.find(c => c.id === state.selectedId);
+            if (!chat) return;
+            // find message by content/time matching (simple)
+            const txt = target.querySelector('.text')?.textContent ?? '';
+            const meta = target.querySelector('.meta')?.textContent ?? '';
+            const msg = chat.messages.find(m => m.text === txt && (meta.includes(m.time)));
+            if (!msg) return;
+            if (msg.sender !== state.meName) {
+                alert('Редактировать можно только свои сообщения в этом демо.');
+                return;
+            }
+            const action = prompt('Напишите новое сообщение для замены, или оставьте пустым для удаления:', msg.text);
+            if (action === null) return;
+            if (action.trim() === '') {
+                // delete
+                chat.messages = chat.messages.filter(m => m.id !== msg.id);
+            } else {
+                msg.text = action.trim();
+                msg.time = nowStr();
+            }
+            chat.last = chat.messages.length ? chat.messages[chat.messages.length - 1].text : '';
+            saveState();
+            renderChats(searchInput.value);
+            renderMessages();
+        });
+
+        // keyboard shortcut to create chat: Ctrl+N
+        window.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
+                e.preventDefault();
+                newChatBtn.click();
+            }
+        });
+
+        // init
+        (function init() {
+            if (!state.chats || !Array.isArray(state.chats)) state = demoState;
+            if (!state.selectedId && state.chats.length) state.selectedId = state.chats[0].id;
+            renderChats();
+            renderMessages();
+            // set offline status text
+            statusEl.textContent = 'офлайн';
+        })();
+    </script>
+</body>
+
+</html>
